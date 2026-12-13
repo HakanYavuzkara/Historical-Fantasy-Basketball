@@ -100,9 +100,11 @@ for row in eachrow(average_dataset)
         (row.ast_per_game - season_means.ast_mean[1]) / season_stds.ast_std[1],
         (row.stl_per_game - season_means.stl_mean[1]) / season_stds.stl_std[1],
         (row.blk_per_game - season_means.blk_mean[1]) / season_stds.blk_std[1],
-        (row.tov_per_game - season_means.tov_mean[1]) / season_stds.tov_std[1],
+        -(row.tov_per_game - season_means.tov_mean[1]) / season_stds.tov_std[1],
         (row.pts_per_game - season_means.pts_mean[1]) / season_stds.pts_std[1]
     ); promote=true)
 end
 
 CSV.write("Data/z_scores.csv", z_scores)
+
+# TODO: Split up the data into eras of the nba based on stat tracking changes

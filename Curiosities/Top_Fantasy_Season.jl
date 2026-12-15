@@ -55,9 +55,9 @@ for row in eachrow(z_scores)
         if punt > 0 && cat_score < 0
             length(punts) < punt ? push!(punts, cat => cat_score) : (cat_score < first(punts)[2] && (popfirst!(punts); push!(punts, cat => cat_score)))
         end
-        cat_score = haskey(punts, cat) ? 0.0 : cat_score
         score += cat_score
     end
+    score -= sum(values(punts); init = 0.0) # Final punts removed
     vals = [round(row[Symbol(string(cat, "_z"))], digits = 2) for cat in cats_used]
     key = (season, league, player, (haskey(punts, cat) ? string(v, "*") : v for (cat, v) in zip(cats_used, vals))...)
     length(top_n) < n ? push!(top_n, key => score) : (score > first(top_n)[2] && (popfirst!(top_n); push!(top_n, key => score)))
@@ -103,9 +103,3 @@ for (df, file) in [(df_top, "top_n_raw.csv"), (df_bottom, "bottom_n_raw.csv")]
     df_raw.score = df.score
     CSV.write("Data/Final_Curiosities/" * file, df_raw)
 end
-
-
-
-    
-    
-

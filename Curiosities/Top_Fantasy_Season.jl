@@ -5,8 +5,8 @@ z_scores = CSV.read("Data/Player_Z_Scores/z_scores.csv", DataFrame)
 # Probably Priority Queue used, since I will only take into account top 200 and rest is not important
 
 #cats_used = [:mp, :fg, :fga, :x3p, :x3pa, :x2p, :x2pa, :ft, :fta, :orb, :drb, :trb, :ast, :stl, :blk, :tov, :pts]
-cats_used = [:mp, :fg, :fg_percent, :x3p, :ft_percent, :trb, :ast, :stl, :blk, :tov, :pts] #11-cat
-#cats_used = [:fg_percent, :x3p, :ft_percent, :trb, :ast, :stl, :blk, :tov, :pts] #9-cat
+#cats_used = [:mp, :fg, :fg_percent, :x3p, :ft_percent, :trb, :ast, :stl, :blk, :tov, :pts] #11-cat
+cats_used = [:fg_percent, :x3p, :ft_percent, :trb, :ast, :stl, :blk, :tov, :pts] #9-cat
 cat_weights = Dict(:mp => 1, :fg => 1, :fg_percent => 1, :x3p => 1, :ft => 1, :ft_percent => 1, :trb => 1, :ast => 1, :stl => 1, :blk => 1, :tov => 0.25, :pts => 1)
 
 #NBA eras: 1947-1950, 1951 (TRB added), 1952-1973 (MP added), 1974-1977 (STL, BLK, ORB, DRB added), 1978-1979 (TOV added), 1980-2026 (3PT added)
@@ -55,9 +55,9 @@ for row in eachrow(z_scores)
         if punt > 0 && cat_score < 0
             length(punts) < punt ? push!(punts, cat => cat_score) : (cat_score < first(punts)[2] && (popfirst!(punts); push!(punts, cat => cat_score)))
         end
-        cat_score = haskey(punts, cat) ? 0.0 : cat_score
         score += cat_score
     end
+    score -= sum(values(punts); init = 0.0) # Final punts removed
     vals = [round(row[Symbol(string(cat, "_z"))], digits = 2) for cat in cats_used]
     key = (season, league, player, (haskey(punts, cat) ? string(v, "*") : v for (cat, v) in zip(cats_used, vals))...)
     length(top_n) < n ? push!(top_n, key => score) : (score > first(top_n)[2] && (popfirst!(top_n); push!(top_n, key => score)))
@@ -88,8 +88,18 @@ end
 df_bottom.score = [round(s, digits = 2) for (k, s) in bottom]
 CSV.write("Data/Final_Curiosities/bottom_n.csv", df_bottom)
 
+# Initial idea was to re-compute stats from season's mean and standard deviations, but would not work for ft% and fg%.
+# This part can be commented out if z scores are enough, which they usually are
+averages = CSV.read("Data/General_Data/cleaned_averages.csv", DataFrame; missingstring="NA")
+raw_cols = [endswith(string(cat), "_percent") ? cat : Symbol(cat, "_per_game") for cat in cats_used]
+raw_table = select(averages, :season, :lg => :league, :player, raw_cols)
 
-
-    
-    
-
+for (df, file) in [(df_top, "top_n_raw.csv"), (df_bottom, "bottom_n_raw.csv")]
+    df_raw = leftjoin(select(df, :season, :league, :player), raw_table, on = [:season, :league, :player], order = :left)
+    for (c, cat) in zip(raw_cols, cats_used)
+        rounded = round.(df_raw[!, c], digits = endswith(string(c), "_percent") ? 3 : 1)
+        df_raw[!, c] = [z isa AbstractString ? string(v, "*") : v for (v, z) in zip(rounded, df[!, Symbol(cat, "_z")])]
+    end
+    df_raw.score = df.score
+    CSV.write("Data/Final_Curiosities/" * file, df_raw)
+end

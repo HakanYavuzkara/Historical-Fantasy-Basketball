@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fantasy Top Category - Historical Fantasy Basketball</title>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    body {
+      font-family: sans-serif;
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+    h1 {
+      text-align: center;
+    }
+
+    /* Menu at the top: same on every page, current page in bold */
+    nav {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid #ccc;
+    }
+    nav a[aria-current="page"] {
+      font-weight: bold;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .control > label,
+    .group-label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 0.25rem;
+    }
+    input[type="number"] {
+      width: 4.5rem;
+    }
+
+    /* Players and Seasons side by side; wraps on narrow screens */
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.5rem;
+      margin-bottom: 1rem;
+    }
+
+    /* Categories: 7 per row, so 14 categories fit in 2 rows */
+    #categories {
+      margin-bottom: 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(7, auto);
+      justify-content: start;
+      gap: 0.5rem 1rem;
+    }
+    #categories label {
+      white-space: nowrap;
+    }
+    @media (max-width: 560px) {
+      #categories {
+        grid-template-columns: repeat(4, auto);
+      }
+    }
+
+    /* Generate and Sort on one line */
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem 1.5rem;
+    }
+    .actions label {
+      font-weight: bold;
+      margin-right: 0.3rem;
+    }
+    #generate {
+      font-weight: bold;
+      font-size: 1rem;
+      padding: 0.4rem 1.4rem;
+    }
+
+    /* Results */
+    #status {
+      margin: 0.75rem 0;
+    }
+    #downloads {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    .table-wrap {
+      overflow-x: auto;
+    }
+    #results {
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    #results th,
+    #results td {
+      border: 1px solid #ddd;
+      padding: 0.2rem 0.45rem;
+      text-align: right;
+      white-space: nowrap;
+    }
+    #results th {
+      background: #f3f3f3;
+    }
+    #results .text {
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="index.html">Fantasy Top Seasons</a>
+    <a href="top-category.html" aria-current="page">Fantasy Top Category</a>
+    <a href="https://github.com/YOUR-USERNAME/Historical-Fantasy-Basketball">GitHub</a>
+  </nav>
+
+  <h1>Historical Fantasy Basketball</h1>
+
+  <div class="row">
+    <div class="control">
+      <label for="n">Players</label>
+      <select id="n">
+        <option value="100">100</option>
+        <option value="200" selected>200</option>
+        <option value="500">500</option>
+      </select>
+    </div>
+
+    <div class="control">
+      <label for="era">Seasons</label>
+      <select id="era">
+        <option value="1947-2026" selected>All (1947–2026)</option>
+        <option value="1947-1950">Pre-history (1947–1950)</option>
+        <option value="1951-1951">TRB added (1951)</option>
+        <option value="1952-1973">MIN added (1952–1973)</option>
+        <option value="1974-1977">STL/BLK/ORB/DRB added (1974–1977)</option>
+        <option value="1978-1979">TOV added (1978–1979)</option>
+        <option value="1980-2026">3PT added (1980–2026)</option>
+        <option value="custom">Custom</option>
+      </select>
+      from <input type="number" id="season-start" min="1947" max="2026" value="1947" aria-label="First season">
+      to <input type="number" id="season-end" min="1947" max="2026" value="2026" aria-label="Last season">
+    </div>
+  </div>
+
+  <div class="group-label">Categories</div>
+  <div id="categories"></div>
+
+  <div class="actions">
+    <button type="button" id="generate">Generate</button>
+    <div>
+      <label for="sort">Sort</label>
+      <select id="sort">
+        <option value="highest" selected>Highest first</option>
+        <option value="lowest">Lowest first</option>
+      </select>
+    </div>
+  </div>
+
+  <p id="status"></p>
+  <div id="downloads"></div>
+  <div class="table-wrap"><table id="results"></table></div>
+
+  <script>
+    const MIN_SEASON = 1947;
+    const MAX_SEASON = 2026;
+    const LEAGUES = ["NBA", "BAA", "ABA"];
+    const DATA_DIR = "Data/";                // docs/Data/ on GitHub
+
+    // key = the column prefix in z_scores.csv (e.g. "fg_percent" -> fg_percent_z)
+    // on = ticked by default (same 11 as cats_used in the Julia category script)
+    const CATEGORIES = [
+      { key: "mp",         label: "MIN", on: true },
+      { key: "fg",         label: "FGM", on: true },
+      { key: "fg_percent", label: "FG%", on: true },
+      { key: "x3p",        label: "3PM", on: true },
+      { key: "ft",         label: "FTM", on: false },
+      { key: "ft_percent", label: "FT%", on: true },
+      { key: "pts",        label: "PTS", on: true },
+      { key: "drb",        label: "DRB", on: false },
+      { key: "orb",        label: "ORB", on: false },
+      { key: "trb",        label: "TRB", on: true },
+      { key: "ast",        label: "AST", on: true },
+      { key: "stl",        label: "STL", on: true },
+      { key: "blk",        label: "BLK", on: true },
+      { key: "tov",        label: "TOV", on: true },
+    ];
+
+    const nSelect = document.getElementById("n");
+    const eraSelect = document.getElementById("era");
+    const startInput = document.getElementById("season-start");
+    const endInput = document.getElementById("season-end");
+    const sortSelect = document.getElementById("sort");
+    const categoryBox = document.getElementById("categories");
+    const generateButton = document.getElementById("generate");
+    const statusLine = document.getElementById("status");
+    const downloadBox = document.getElementById("downloads");
+    const resultsTable = document.getElementById("results");
+
+    // ================= Controls =================
+
+    // One tick box per category (no weights: each category is ranked on its own)
+    for (const cat of CATEGORIES) {
+      const label = document.createElement("label");
+      label.innerHTML = `<input type="checkbox" id="use-${cat.key}"${cat.on ? " checked" : ""}> ${cat.label}`;
+      categoryBox.appendChild(label);
+    }
+
+    function clamp(year) {
+      return Math.min(MAX_SEASON, Math.max(MIN_SEASON, year));
+    }
+
+    function getSettings() {
+      let start = clamp(parseInt(startInput.value, 10) || MIN_SEASON);
+      let end = clamp(parseInt(endInput.value, 10) || MAX_SEASON);
+      if (start > end) [start, end] = [end, start];
+      return {
+        n: parseInt(nSelect.value, 10),
+        seasonStart: start,
+        seasonEnd: end,
+        categories: CATEGORIES.filter(c => document.getElementById(`use-${c.key}`).checked).map(c => c.key)
+      };
+    }
+
+    // Picking an era fills in the from/to boxes
+    eraSelect.addEventListener("change", () => {
+      if (eraSelect.value !== "custom") {
+        const [start, end] = eraSelect.value.split("-");
+        startInput.value = start;
+        endInput.value = end;
+      }
+    });
+
+    [startInput, endInput].forEach(input => {
+      // Typing your own years switches the dropdown to "Custom"
+      input.addEventListener("input", () => {
+        eraSelect.value = "custom";
+      });
+      // When you leave the box, snap the year back into 1947–2026
+      input.addEventListener("change", () => {
+        const fallback = input === startInput ? MIN_SEASON : MAX_SEASON;
+        input.value = clamp(parseInt(input.value, 10) || fallback);
+      });
+    });
+
+    // ================= Data =================
+
+    // Loads z_scores.csv and cleaned_averages.csv once, the first time Generate is pressed
+    let dataPromise = null;
+    function loadData() {
+      if (!dataPromise) {
+        dataPromise = Promise.all([
+          loadCsv(DATA_DIR + "z_scores.csv"),
+          loadCsv(DATA_DIR + "cleaned_averages.csv")
+        ]).then(([zScores, averages]) => ({ zScores, rawLookup: buildRawLookup(averages) }));
+        dataPromise.catch(() => { dataPromise = null; });   // allow a retry after an error
+      }
+      return dataPromise;
+    }
+
+    async function loadCsv(path) {
+      const response = await fetch(path);
+      if (!response.ok) throw new Error(`Couldn't load ${path} (error ${response.status}).`);
+      const parsed = Papa.parse(await response.text(), { header: true, skipEmptyLines: true });
+      return parsed.data.map(convertRow);
+    }
+
+    // Empty cells and "NA" become null (Julia's missing); numbers become numbers
+    function convertRow(row) {
+      for (const k in row) {
+        const v = row[k];
+        if (v === "" || v === "NA" || v === "NaN") row[k] = null;
+        else if (!isNaN(v)) row[k] = Number(v);
+      }
+      return row;
+    }
+
+    // Like `unique(raw_table, [:season, :league, :player]; keep = :noduplicates)`
+    function buildRawLookup(averages) {
+      const lookup = new Map();
+      for (const row of averages) {
+        const key = `${row.season}|${row.lg}|${row.player}`;
+        lookup.set(key, lookup.has(key) ? null : row);
+      }
+      return lookup;
+    }
+
+    // ================= Calculation (port of the Julia category script) =================
+
+    const rawCol = key => key.endsWith("_percent") ? key : key + "_per_game";
+    const isMissing = v => v === null || v === undefined;
+
+    function roundTo(x, digits) {
+      if (isMissing(x)) return null;
+      const f = 10 ** digits;
+      return Math.round(x * f) / f;
+    }
+
+    // Every (player-season, category) pair with a z-score is one candidate
+    function candidates(zScores, s) {
+      const list = [];
+      for (const row of zScores) {
+        if (row.season < s.seasonStart || row.season > s.seasonEnd || !LEAGUES.includes(row.league)) continue;
+        for (const key of s.categories) {
+          const z = row[key + "_z"];
+          if (!isMissing(z)) list.push({ row, cat: key, z });
+        }
+      }
+      return list;
+    }
+
+    // Same columns as top_n_for_cat.csv / bottom_n_for_cat.csv
+    function catTable(list, rawLookup) {
+      return {
+        columns: ["season", "player", "league", "cat", "raw", "score"],
+        rows: list.map(c => {
+          const raw = rawLookup.get(`${c.row.season}|${c.row.league}|${c.row.player}`);
+          const col = rawCol(c.cat);
+          return [
+            c.row.season, c.row.player, c.row.league, c.cat,
+            raw ? roundTo(raw[col], col.endsWith("_percent") ? 3 : 1) : null,
+            roundTo(c.z, 2)
+          ];
+        })
+      };
+    }
+
+    function buildFiles(data, s) {
+      const sorted = candidates(data.zScores, s).sort((a, b) => b.z - a.z);
+      return {
+        "top_n_for_cat.csv": catTable(sorted.slice(0, s.n), data.rawLookup),               // best first
+        "bottom_n_for_cat.csv": catTable(sorted.slice(-s.n).reverse(), data.rawLookup)     // worst first
+      };
+    }
+
+    // ================= Showing and downloading =================
+
+    let files = null;          // the 2 tables from the last Generate
+    let lastSettings = null;
+
+    const currentFileName = () => sortSelect.value === "highest" ? "top_n_for_cat.csv" : "bottom_n_for_cat.csv";
+
+    const escapeHtml = text => String(text)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    // Nicer names for the table on the page (the CSV files keep the real names)
+    const HEADER = { season: "Season", player: "Player", league: "League", cat: "Category", raw: "Raw", score: "Score" };
+    const CAT_LABEL = Object.fromEntries(CATEGORIES.map(c => [c.key, c.label]));
+    const TEXT_COLS = ["player", "league", "cat"];
+
+    function showTable() {
+      if (!files) return;
+      const name = currentFileName();
+      const table = files[name];
+      const head = "<tr><th>#</th>" + table.columns.map(c =>
+        `<th${TEXT_COLS.includes(c) ? ' class="text"' : ""}>${HEADER[c] ?? c}</th>`).join("") + "</tr>";
+      const body = table.rows.map((row, i) =>
+        `<tr><td>${i + 1}</td>` + row.map((v, j) => {
+          const col = table.columns[j];
+          const shown = col === "cat" ? CAT_LABEL[v] ?? v : v;
+          return `<td${TEXT_COLS.includes(col) ? ' class="text"' : ""}>${isMissing(shown) ? "" : escapeHtml(shown)}</td>`;
+        }).join("") + "</tr>"
+      ).join("");
+      resultsTable.innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+
+      const s = lastSettings;
+      statusLine.textContent =
+        `Showing ${name}: ${table.rows.length} rows, ${s.seasonStart}–${s.seasonEnd}, ${s.categories.length} categories.`;
+    }
+
+    function downloadCsv(name) {
+      const table = files[name];
+      const text = Papa.unparse({ fields: table.columns, data: table.rows });
+      const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function showDownloadButtons() {
+      downloadBox.innerHTML = "";
+      for (const name of Object.keys(files)) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = `Download ${name}`;
+        button.addEventListener("click", () => downloadCsv(name));
+        downloadBox.appendChild(button);
+      }
+    }
+
+    generateButton.addEventListener("click", async () => {
+      const s = getSettings();
+      if (s.categories.length === 0) {
+        statusLine.textContent = "Tick at least one category.";
+        return;
+      }
+      generateButton.disabled = true;
+      statusLine.textContent = "Loading data…";
+      try {
+        const data = await loadData();
+        statusLine.textContent = "Calculating…";
+        await new Promise(resolve => setTimeout(resolve));   // let the message appear
+        files = buildFiles(data, s);
+        lastSettings = s;
+        showDownloadButtons();
+        showTable();
+      } catch (err) {
+        statusLine.textContent = err.message + (location.protocol === "file:"
+          ? " Browsers block loading data from a page opened straight from disk; open it through a web server instead."
+          : " Check that z_scores.csv and cleaned_averages.csv are in the Data folder.");
+      } finally {
+        generateButton.disabled = false;
+      }
+    });
+
+    // Sort only switches which of the 2 tables is displayed
+    sortSelect.addEventListener("change", showTable);
+  </script>
+</body>
+</html>

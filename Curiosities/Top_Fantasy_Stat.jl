@@ -18,7 +18,7 @@ for row in eachrow(z_scores)
         z = row[Symbol(string(cat, "_z"))]
         # I really wonder if there is a simpler way to make a comparator < or > based on a boolean hmm
         !ismissing(z) && (length(top_n) < n ? push!(top_n, (season, player, league, cat, z) => z) : (z > first(top_n)[2] && (popfirst!(top_n); push!(top_n, (season, player, league, cat, z) => z))))
-        !ismissing(z) && (length(bottom_n) < n ? push!(bottom_n, (season, player, cat, z) => z) : (z < first(bottom_n)[2] && (popfirst!(bottom_n); push!(bottom_n, (season, player, cat, z) => z))))
+        !ismissing(z) && (length(bottom_n) < n ? push!(bottom_n, (season, player, league, cat, z) => z) : (z < first(bottom_n)[2] && (popfirst!(bottom_n); push!(bottom_n, (season, player, league, cat, z) => z))))
     end
 end
 
@@ -32,7 +32,7 @@ df_top.player = [k[2] for (k, s) in top]
 df_top.league = [k[3] for (k, s) in top]
 df_top.cat = [k[4] for (k, s) in top]
 df_top.score = [s for (k, s) in top]
-CSV.write("Data/Final_Curiosities/top_n_for_cat.csv", df_top)
+#CSV.write("Data/Final_Curiosities/top_n_for_cat.csv", df_top)
 
 #build bottom
 
@@ -40,6 +40,22 @@ bottom = reverse([popfirst!(bottom_n) for _ in 1:length(bottom_n)])   # worst fi
 df_bottom = DataFrame()
 df_bottom.season = [k[1] for (k, s) in bottom]
 df_bottom.player = [k[2] for (k, s) in bottom]
-df_bottom.cat = [k[3] for (k, s) in bottom]
+df_bottom.league = [k[3] for (k, s) in bottom]
+df_bottom.cat = [k[4] for (k, s) in bottom]
 df_bottom.score = [s for (k, s) in bottom]
-CSV.write("Data/Final_Curiosities/bottom_n_for_cat.csv", df_bottom)
+#CSV.write("Data/Final_Curiosities/bottom_n_for_cat.csv", df_bottom)
+
+# Raw per-game value of each listed category saved as a separate file
+# If z_scores are enough this section can be commented out
+averages = CSV.read("Data/General_Data/cleaned_averages.csv", DataFrame; missingstring="NA")
+raw_col(cat) = endswith(string(cat), "_percent") ? cat : Symbol(cat, "_per_game")
+raw_table = select(averages, :season, :lg => :league, :player, raw_col.(cats_used))
+raw_table = unique(raw_table, [:season, :league, :player]; keep = :noduplicates)
+
+for (df, file) in [(df_top, "top_n_for_cat.csv"), (df_bottom, "bottom_n_for_cat.csv")]
+    joined = leftjoin(df, raw_table, on = [:season, :league, :player], order = :left)
+    df_raw = select(df, :season, :player, :league, :cat)
+    df_raw.raw = [round(r[raw_col(r.cat)], digits = endswith(string(r.cat), "_percent") ? 3 : 1) for r in eachrow(joined)]
+    df_raw.score = df.score
+    CSV.write("Data/Final_Curiosities/" * file, df_raw)
+end

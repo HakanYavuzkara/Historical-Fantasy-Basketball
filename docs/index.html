@@ -118,6 +118,12 @@
     #results .text {
       text-align: left;
     }
+
+    /* Center everything */
+    .row, #categories, .actions, #downloads { justify-content: center; }
+    .group-label, #status { text-align: center; }
+    #results { margin: 0 auto; }
+
   </style>
 </head>
 <body>
@@ -164,6 +170,14 @@
         <option value="3">3</option>
       </select>
     </div>
+  </div> 
+  <div class="row">
+    <div>
+      <b>Leagues</b>
+      <label><input type="checkbox" class="league" value="NBA" checked> NBA</label>
+      <label><input type="checkbox" class="league" value="BAA" checked> BAA</label>
+      <label><input type="checkbox" class="league" value="ABA" checked> ABA</label>
+    </div>
   </div>
 
   <div class="group-label">Categories and weights</div>
@@ -194,7 +208,6 @@
   <script>
     const MIN_SEASON = 1947;
     const MAX_SEASON = 2026;
-    const LEAGUES = ["NBA", "BAA", "ABA"];   // same as `leagues` in the Julia script
     const DATA_DIR = "Data/";                // docs/Data/ on GitHub
 
     // key = the column prefix in z_scores.csv (e.g. "fg_percent" -> fg_percent_z)
@@ -275,7 +288,8 @@
         seasonStart: start,
         seasonEnd: end,
         punts: parseInt(puntsSelect.value, 10),
-        categories: categories
+        categories: categories,
+        leagues: [...document.querySelectorAll(".league:checked")].map(cb => cb.value)
       };
     }
 
@@ -362,7 +376,7 @@
     function scoreSeasons(zScores, s) {
       const scored = [];
       for (const row of zScores) {
-        if (row.season < s.seasonStart || row.season > s.seasonEnd || !LEAGUES.includes(row.league)) continue;
+        if (row.season < s.seasonStart || row.season > s.seasonEnd || !s.leagues.includes(row.league)) continue;
 
         const punts = [];   // the `punt` most negative weighted categories
         let score = 0;
@@ -502,6 +516,10 @@
       const s = getSettings();
       if (s.categories.length === 0) {
         statusLine.textContent = "Tick at least one category.";
+        return;
+      }
+      if (s.leagues.length === 0) {
+        statusLine.textContent = "Tick at least one league.";
         return;
       }
       generateButton.disabled = true;

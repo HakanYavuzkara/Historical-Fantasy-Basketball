@@ -2,12 +2,12 @@ using CSV, DataFrames, Statistics, DataStructures
 
 #Probabibly Priority Queue again, but I will just have player, season, cat, and score this time, so should be easier.
 
-cats_used = [:mp, :fg, :fg_percent, :x3p, :ft, :ft_percent, :trb, :ast, :stl, :blk, :tov, :pts]
+cats_used = [:mp, :fg, :fg_percent, :x3p, :ft_percent, :trb, :ast, :stl, :blk, :tov, :pts]
 cat_weights = Dict(:mp => 1, :fg => 1, :fg_percent => 1, :x3p => 1, :ft => 1, :ft_percent => 1, :trb => 1, :ast => 1, :stl => 1, :blk => 1, :tov => 0.25, :pts => 1)
 z_scores = CSV.read("Data/z_scores.csv", DataFrame)
 
 n=200
-top = false
+top = true
 
 if top
     top_n = PriorityQueue{Tuple, Float64}()

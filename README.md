@@ -2,7 +2,9 @@
 Investigating how Fantasy Basketball would look like across different eras in the NBA. This is considering categories leagues in Fantasy Basketball, and giving the user tons of freedom to investigate themselves. Everything is calculated through z-scores, based on how many standard deviations a statistical category was from the mean of the whole league for that season/league.
 
 Raw data gotten from: https://www.kaggle.com/datasets/sumitrodatta/nba-aba-baa-stats/data
+
 I had previously done a similar project on Mathematica before, which can be found here: https://community.wolfram.com/t/nba-player-ranking-in-fantasy-basketball-9-cat-mode-mean-category-scores-and-z-score/25387
+
 I have since improved a lot on coding, had more ideas to implement, and also wanted to learn Julia, so this was coded on Julia. This project is significantly more space efficient, and around 50 times faster than the previous one that can be found above.
 
 Main investigated questions are

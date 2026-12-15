@@ -21,4 +21,4 @@ I have since improved a lot on coding, had more ideas to implement, and also wan
 ## Future notes on project
 Julia code has been hand-written, however anything under "Website" has been primarily written by Claude Opus 5.5 (so the UI is its while algorithm is mine). Algorithm for the final calculations just been transferred over from Julia to Javascript since I could not figure out how to run Julia files from a website hosted on GitHub. The Data/Player_Z_scores/z_scores file and raw data file are included in the project despite not being good practice so they can remain precomputed.
 
-Bonus Challenge! Figure out what my favorite data structure is
+Bonus Challenge! Figure out what my favorite data structure is.

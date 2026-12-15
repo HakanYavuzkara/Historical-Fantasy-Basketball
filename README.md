@@ -18,7 +18,7 @@ I have since improved a lot on coding, had more ideas to implement, and also wan
 3. What to do about ft% and fg% since players who take a higher volume have more affect on the category? Mean for ft% and fg% are calculated from summing up all attempts and makes throughout a season, and an impact score is calculated for players instead, taking into account their volume.
 4. Is Shaq a bad basketball player? No, despite posting up z-scores of around -8 (horrible) on ft% each season. Also, since punting is a valid fantasy strategy, calculating z_scores by punting 1, 2, or 3 categories is also allowed (this will make the worst 3 statistical categories not a part of the calculation if their z_score is negative). Categories punted will have an asterisk next to them to show they are not taken into account.
 
-## Discoveries I Find iNTERESTING
+## Discoveries I Find Interesting
 1. For standard 9-cat, greatest Fantasy Basketball season of all time is 2019 James Harden, when he led the league in scoring with 36 ppg, and was also the most impactful ft% player, as well as putting up a positive z-score in every category but TOV.
 2. Combining eras, number of seasons a top fantasy player has in the top 200 individual seasons of all time is: LeBron James -> 12, Michael Jordan -> 9, Kareem Abdul-Jabber -> 11, Kevin Durant -> 11, Larry Bird -> 8, James Harden -> 9, Anthony Davis -> 8, Hakeem Olajuwon -> 7
 3. 2026 has 6 players make it to the top 200 individual seasons of all time list (Jokic, Shai, Wembanyama, Doncic, Maxey, Kawhi Leonard)
